@@ -1,6 +1,5 @@
-
 --==================================================
--- POTATO MODE ULTRA V10
+-- POTATO MODE ULTRA V11 OPTIMIZED
 -- Optimizador visual local para DOORS
 --==================================================
 
@@ -13,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
 
+-- LIMPIAR INTERFAZ ANTERIOR
 local OldGui = PlayerGui:FindFirstChild("PotatoModeUltra")
 if OldGui then OldGui:Destroy() end
 
@@ -46,7 +46,7 @@ local Buttons = {}
 local RoomQueue = {}
 
 --==================================================
--- GUARDAR Y RESTAURAR PROPIEDADES
+-- GUARDAR Y RESTAURAR
 --==================================================
 
 local function change(obj, property, value)
@@ -79,11 +79,11 @@ local function restoreAll()
         end
     end
 
-    Saved = {}
+    table.clear(Saved)
 end
 
 --==================================================
--- DETECCION DE ENTIDADES
+-- ENTIDADES
 --==================================================
 
 local EntityNames = {
@@ -123,49 +123,46 @@ local function isEffect(obj)
 end
 
 --==================================================
--- OPTIMIZADOR DE EFECTOS
+-- OPTIMIZAR EFECTOS
 --==================================================
 
 local function optimizeEffects(obj)
     if not isEffect(obj) then return end
 
+    local entity = nameMatches(obj, EntityNames)
+    local gloombat = nameMatches(obj, GloombatNames)
+
     if obj:IsA("ParticleEmitter") then
-        if Config.Particles or SmartActive then
+        if Config.Particles then
+            change(obj, "Enabled", false)
+        elseif Config.EntityOptimizer and entity then
             change(obj, "Enabled", false)
         end
     end
 
-    if obj:IsA("Trail") and Config.Trails then
-        change(obj, "Enabled", false)
+    if obj:IsA("Trail") then
+        if Config.Trails then
+            change(obj, "Enabled", false)
+        elseif Config.EntityEffectsCleaner and entity then
+            change(obj, "Enabled", false)
+        end
     end
 
-    if obj:IsA("Beam") and Config.Beams then
-        change(obj, "Enabled", false)
+    if obj:IsA("Beam") then
+        if Config.Beams then
+            change(obj, "Enabled", false)
+        elseif Config.EntityEffectsCleaner and entity then
+            change(obj, "Enabled", false)
+        end
     end
 
-    -- Entity Optimizer: particulas de entidades
-    if Config.EntityOptimizer
-    and obj:IsA("ParticleEmitter")
-    and nameMatches(obj, EntityNames) then
-        change(obj, "Enabled", false)
-    end
-
-    -- Entity Effects Cleaner: estelas y haces
-    if Config.EntityEffectsCleaner
-    and (obj:IsA("Trail") or obj:IsA("Beam"))
-    and nameMatches(obj, EntityNames) then
-        change(obj, "Enabled", false)
-    end
-
-    -- Efectos de Gloombats
-    if Config.GloombatEffects
-    and nameMatches(obj, GloombatNames) then
+    if Config.GloombatEffects and gloombat then
         change(obj, "Enabled", false)
     end
 end
 
 --==================================================
--- ANTI-LAG ROOMS
+-- HABITACIONES
 --==================================================
 
 local function getRoom(obj)
@@ -182,6 +179,10 @@ local function getRoom(obj)
 
     return nil
 end
+
+--==================================================
+-- OPTIMIZADOR PRINCIPAL
+--==================================================
 
 local function optimize(obj)
     if not obj or not obj.Parent then return end
@@ -219,6 +220,7 @@ local function optimizeRoom(room)
     end
 end
 
+-- COLA DE HABITACIONES CON ESPERA
 local function queueRoom(obj)
     if not Config.RoomOptimizer then return end
 
@@ -227,18 +229,23 @@ local function queueRoom(obj)
 
     RoomQueue[room] = true
 
-    task.delay(0.5, function()
+    task.delay(0.6, function()
         RoomQueue[room] = nil
 
-        if Config.RoomOptimizer then
+        if Config.RoomOptimizer and room.Parent then
             optimizeRoom(room)
         end
     end)
 end
 
 --==================================================
--- DECORATION OPTIMIZER
+-- DECORACIONES
 --==================================================
+
+local ProtectedNames = {
+    "door", "key", "lever", "book",
+    "chest", "lock", "switch"
+}
 
 local function hasInteractivePrompt(obj)
     local current = obj
@@ -259,18 +266,12 @@ end
 local function optimizeDecoration(obj)
     if not Config.DecorationOptimizer then return end
     if not obj:IsA("BasePart") then return end
-
     if not getRoom(obj) then return end
     if hasInteractivePrompt(obj) then return end
 
     local name = obj.Name:lower()
 
-    local protected = {
-        "door", "key", "lever", "book",
-        "chest", "lock", "switch"
-    }
-
-    for _, word in ipairs(protected) do
+    for _, word in ipairs(ProtectedNames) do
         if name:find(word, 1, true) then
             return
         end
@@ -312,7 +313,6 @@ local function isRealBook(obj)
     while current and current ~= Workspace do
         if current.Name == "LiveHintBook"
         or current.Name == "Book" then
-
             if current:IsA("Model")
             and current:FindFirstChildWhichIsA(
                 "ProximityPrompt", true
@@ -329,14 +329,9 @@ end
 
 local function optimizeBooks(obj)
     if not Config.DecorativeBooks then return end
-
-    local shelf = findShelf(obj)
-    if not shelf then return end
-
+    if not findShelf(obj) then return end
     if isRealBook(obj) then return end
 
-    -- Modo seguro: no ocultar piezas sin identificar.
-    -- Reducir solamente sombras y reflejos.
     if obj:IsA("BasePart") then
         change(obj, "CastShadow", false)
         change(obj, "Reflectance", 0)
@@ -344,7 +339,7 @@ local function optimizeBooks(obj)
 end
 
 --==================================================
--- APLICAR OPTIMIZACIONES
+-- APLICAR TODO
 --==================================================
 
 local function applyAll()
@@ -404,7 +399,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -85, 1, 0)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "🥔 POTATO MODE V10"
+Title.Text = "🥔 POTATO MODE V11"
 Title.TextColor3 = Color3.new(1, 1, 1)
 Title.TextSize = 14
 Title.Font = Enum.Font.GothamBold
@@ -436,7 +431,7 @@ FPSLabel.Font = Enum.Font.GothamBold
 FPSLabel.TextSize = 12
 FPSLabel.Parent = Main
 
--- SCROLL INTERNO
+-- SCROLL
 
 local Scroll = Instance.new("ScrollingFrame")
 Scroll.Position = UDim2.new(0, 8, 0, 75)
@@ -470,8 +465,7 @@ local function createToggle(key, label)
     local button = Instance.new("TextButton")
 
     button.Size = UDim2.new(1, -5, 0, 39)
-    button.BackgroundColor3 =
-        Color3.fromRGB(43, 43, 56)
+    button.BackgroundColor3 = Color3.fromRGB(43, 43, 56)
     button.TextColor3 = Color3.new(1, 1, 1)
     button.Font = Enum.Font.GothamSemibold
     button.TextSize = 12
@@ -543,12 +537,13 @@ Safe.MouseButton1Click:Connect(function()
 
     SmartActive = false
     restoreAll()
+
     FPSLabel.Text = "FPS: " .. tostring(LastFPS) ..
         " | SAFE MODE"
 end)
 
 --==================================================
--- OCULTAR Y RECUPERAR INTERFAZ
+-- OCULTAR Y RECUPERAR
 --==================================================
 
 local Reopen = Instance.new("TextButton")
@@ -584,7 +579,6 @@ local StartPosition
 Header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
     or input.UserInputType == Enum.UserInputType.Touch then
-
         Dragging = true
         DragStart = input.Position
         StartPosition = Main.Position
@@ -596,7 +590,6 @@ UserInputService.InputChanged:Connect(function(input)
         input.UserInputType == Enum.UserInputType.MouseMovement
         or input.UserInputType == Enum.UserInputType.Touch
     ) then
-
         local delta = input.Position - DragStart
 
         Main.Position = UDim2.new(
@@ -616,11 +609,13 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 --==================================================
--- OPTIMIZAR OBJETOS NUEVOS
+-- OBJETOS NUEVOS
 --==================================================
 
 Workspace.DescendantAdded:Connect(function(obj)
     task.defer(function()
+        if not obj.Parent then return end
+
         optimize(obj)
         optimizeDecoration(obj)
         optimizeBooks(obj)
@@ -629,7 +624,11 @@ Workspace.DescendantAdded:Connect(function(obj)
 end)
 
 Lighting.DescendantAdded:Connect(function(obj)
-    task.defer(optimize, obj)
+    task.defer(function()
+        if obj.Parent then
+            optimize(obj)
+        end
+    end)
 end)
 
 --==================================================
@@ -649,7 +648,9 @@ RunService.RenderStepped:Connect(function(dt)
 
     if elapsed < 1 then return end
 
-    LastFPS = math.floor(fpsTotal / math.max(fpsSamples, 1))
+    LastFPS = math.floor(
+        fpsTotal / math.max(fpsSamples, 1)
+    )
 
     elapsed = 0
     fpsTotal = 0
@@ -663,8 +664,6 @@ RunService.RenderStepped:Connect(function(dt)
 
     local previous = SmartActive
 
-    -- Activar con FPS bajos y desactivar
-    -- cuando el rendimiento se recupere.
     if LastFPS < 25 then
         SmartActive = true
     elseif LastFPS > 32 then
@@ -681,4 +680,4 @@ RunService.RenderStepped:Connect(function(dt)
     end
 end)
 
-print("POTATO MODE ULTRA V10 iniciado 🥔")
+print("POTATO MODE ULTRA V11 iniciado 🥔")
